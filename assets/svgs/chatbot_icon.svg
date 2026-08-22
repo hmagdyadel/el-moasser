@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<svg width="110" height="110" viewBox="0 0 140 140" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <style>
+    .float { animation: floatLoop 3.2s ease-in-out infinite; }
+    @keyframes floatLoop { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-10px)} }
+
+    .sparkle-1 { animation: sparkle1 2.6s ease-in-out infinite; }
+    .sparkle-2 { animation: sparkle2 3.1s ease-in-out 0.4s infinite; }
+    .sparkle-3 { animation: sparkle3 2.3s ease-in-out 0.9s infinite; }
+    @keyframes sparkle1 { 0%,100%{opacity:0;transform:scale(0.5)} 50%{opacity:1;transform:scale(1)} }
+    @keyframes sparkle2 { 0%,100%{opacity:0;transform:scale(0.3)} 50%{opacity:0.9;transform:scale(1)} }
+    @keyframes sparkle3 { 0%,100%{opacity:0;transform:scale(0.4)} 50%{opacity:0.8;transform:scale(1)} }
+
+    .eye-grp { animation: blink-eyes 4.5s ease-in-out infinite; transform-origin: center; }
+    @keyframes blink-eyes { 0%,88%,100%{transform:scaleY(1)} 93%{transform:scaleY(0.08)} }
+
+    .orbit-dot { animation: orbit 7s linear infinite; transform-origin: 70px 70px; }
+    @keyframes orbit { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }
+
+    .aura { animation: auraPulse 2.8s ease-in-out infinite; transform-origin: center; }
+    @keyframes auraPulse { 0%,100%{opacity:0.22;transform:scale(1)} 50%{opacity:0.07;transform:scale(1.14)} }
+
+    .stars-float { animation: starsFloat 4s ease-in-out 0.2s infinite; }
+    @keyframes starsFloat { 0%,100%{transform:translateY(0) rotate(0deg)} 50%{transform:translateY(-5px) rotate(8deg)} }
+  </style>
+            <circle class="aura" cx="70" cy="70" r="66" stroke="#D94050" stroke-width="2" stroke-dasharray="7 5" fill="none"/>
+            <g class="float">
+              <path d="M10 76 A60 60 0 1 1 130 76" fill="#D94050"/>
+              <path d="M24 77 A46 46 0 1 1 116 77" fill="#F5EDE8"/>
+              <path d="M23 66 A47 47 0 0 1 117 66 L104 66 A34 34 0 0 0 36 66 Z" fill="#1C1C1E"/>
+              <circle cx="70" cy="76" r="27" fill="#1C1C1E"/>
+              <path d="M43 76 A27 27 0 0 0 97 76 Z" fill="#D94050"/>
+              <g class="eye-grp">
+                <rect x="57" y="62" width="9" height="8" rx="4.5" fill="white"/>
+                <rect x="74" y="62" width="9" height="8" rx="4.5" fill="white"/>
+              </g>
+              <circle cx="61.5" cy="67" r="2.5" fill="#1C1C1E"/>
+              <circle cx="78.5" cy="67" r="2.5" fill="#1C1C1E"/>
+              <circle cx="62.5" cy="66" r="1" fill="white"/>
+              <circle cx="79.5" cy="66" r="1" fill="white"/>
+              <path d="M62 75 Q70 80 78 75" stroke="white" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+              <g class="orbit-dot">
+                <circle cx="70" cy="6" r="4" fill="#D94050"/>
+              </g>
+              <g class="stars-float">
+                <polygon points="105,22 107,28 113,28 108,32 110,38 105,34 100,38 102,32 97,28 103,28" fill="#D94050" opacity="0.9" transform="scale(0.55) translate(85,20)"/>
+              </g>
+              <g class="sparkle-1"><circle cx="108" cy="40" r="3" fill="#D94050"/></g>
+              <g class="sparkle-2"><circle cx="32" cy="35" r="2.5" fill="#D94050"/></g>
+              <g class="sparkle-3"><circle cx="115" cy="68" r="2" fill="#1C1C1E"/></g>
+            </g>
+          </svg>

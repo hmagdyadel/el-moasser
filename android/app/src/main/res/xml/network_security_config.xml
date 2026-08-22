@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Release/profile posture: no cleartext, anywhere.
+
+  The local-IP exception used during development lives in
+  src/debug/res/xml/network_security_config.xml. Android resource merging gives
+  the debug source set priority over main, so that file replaces this one in
+  debug builds only and the dev host can never reach a shipped APK.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+</network-security-config>

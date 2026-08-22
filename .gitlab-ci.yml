@@ -1,0 +1,302 @@
+# =============================================================================
+# GitLab CI: SonarQube Analysis for Flutter
+# =============================================================================
+# Pipeline for El Moasser App - Flutter project with flavors
+#
+# Stages:
+#   1. prepare   - Install dependencies, code generation
+#   2. analyze   - Static analysis & convert to SonarQube format
+#   3. test      - Run tests with coverage
+#   4. sonarqube - Execute SonarQube scanner
+#
+# Required Variables (Settings → CI/CD → Variables):
+#   - SONAR_TOKEN: SonarQube authentication token
+#   - SONAR_HOST_URL: SonarQube server URL
+# =============================================================================
+
+stages:
+  - prepare
+  - analyze
+  - test
+  - sonarqube
+
+# =============================================================================
+# Global Configuration
+# =============================================================================
+variables:
+  PUB_CACHE: "$CI_PROJECT_DIR/.pub-cache"
+  SONAR_OUTPUT_DIR: "build/sonar"
+  SONAR_USER_HOME: "$CI_PROJECT_DIR/.sonar"
+  SONAR_SCANNER_VERSION: "6.2.1.4610"
+
+# Default image with Flutter pre-installed
+image: ghcr.io/cirruslabs/flutter:latest
+
+# =============================================================================
+# Cache Configuration
+# =============================================================================
+.flutter_cache: &flutter_cache
+  cache:
+    - key:
+        files:
+          - pubspec.lock
+      paths:
+        - .pub-cache/
+        - .dart_tool/
+      policy: pull-push
+    - key: sonar-${CI_COMMIT_REF_SLUG}
+      paths:
+        - .sonar/cache
+      policy: pull-push
+
+# =============================================================================
+# Stage 1: Prepare
+# =============================================================================
+prepare:
+  stage: prepare
+  <<: *flutter_cache
+  script:
+    - echo "Flutter version:"
+    - flutter --version
+
+    # Get dependencies
+    - flutter pub get
+
+    # Run code generation if build_runner is available
+    - |
+      if grep -q "build_runner" pubspec.yaml; then
+        echo "Running build_runner..."
+        flutter pub run build_runner build --delete-conflicting-outputs
+      else
+        echo "build_runner not found, skipping code generation"
+      fi
+
+    # Verify project compiles (flavor-agnostic check)
+    - flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings || true
+
+  artifacts:
+    paths:
+      - .dart_tool/
+      - .pub-cache/
+      - lib/**/*.g.dart
+      - lib/**/*.freezed.dart
+      - lib/**/*.gr.dart
+      - lib/**/*.config.dart
+    expire_in: 1 hour
+
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_COMMIT_BRANCH == "develop"'
+    - if: '$CI_COMMIT_BRANCH == "parent-sprint"'
+    - if: '$CI_COMMIT_BRANCH =~ /^feature\//'
+    - if: '$CI_COMMIT_BRANCH =~ /^hotfix\//'
+
+# =============================================================================
+# Stage 2: Analyze
+# =============================================================================
+analyze:
+  stage: analyze
+  <<: *flutter_cache
+  needs:
+    - prepare
+  script:
+    - flutter pub get --offline || flutter pub get
+
+    # Create output directory
+    - mkdir -p ${SONAR_OUTPUT_DIR}
+
+    # Run flutter analyze and capture output
+    - |
+      echo "Running Flutter analyzer..."
+      flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings \
+        > ${SONAR_OUTPUT_DIR}/dart_analysis.txt 2>&1 || true
+      echo "Analysis complete."
+      cat ${SONAR_OUTPUT_DIR}/dart_analysis.txt
+
+    # Convert to SonarQube format
+    - |
+      echo "Converting analysis results to SonarQube format..."
+      python3 dart_to_sonar_converter.py \
+        ${SONAR_OUTPUT_DIR}/dart_analysis.txt \
+        ${SONAR_OUTPUT_DIR}/dart_issues.json
+
+    # Display issue summary
+    - |
+      echo "SonarQube issues file:"
+      python3 -c "
+      import json
+      with open('${SONAR_OUTPUT_DIR}/dart_issues.json') as f:
+          data = json.load(f)
+      issues = data.get('issues', [])
+      print(f'Total issues: {len(issues)}')
+      severity_count = {}
+      for issue in issues:
+          s = issue.get('severity', 'UNKNOWN')
+          severity_count[s] = severity_count.get(s, 0) + 1
+      for s, c in sorted(severity_count.items()):
+          print(f'  {s}: {c}')
+      "
+
+  artifacts:
+    paths:
+      - ${SONAR_OUTPUT_DIR}/dart_analysis.txt
+      - ${SONAR_OUTPUT_DIR}/dart_issues.json
+    expire_in: 1 week
+    when: always
+
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_COMMIT_BRANCH == "develop"'
+    - if: '$CI_COMMIT_BRANCH == "parent-sprint"'
+    - if: '$CI_COMMIT_BRANCH =~ /^feature\//'
+    - if: '$CI_COMMIT_BRANCH =~ /^hotfix\//'
+
+# =============================================================================
+# Stage 3: Test
+# =============================================================================
+test:
+  stage: test
+  <<: *flutter_cache
+  needs:
+    - prepare
+  script:
+    - flutter pub get --offline || flutter pub get
+
+    # Run tests with coverage (flavor-agnostic)
+    - |
+      if find test -name "*_test.dart" -print -quit 2>/dev/null | grep -q .; then
+        echo "Running tests with coverage..."
+        flutter test --coverage --no-pub 2>&1 || true
+      else
+        echo "No test files found, creating empty coverage"
+        mkdir -p coverage
+        echo "" > coverage/lcov.info
+      fi
+
+    # Display coverage summary
+    - |
+      if [ -f coverage/lcov.info ]; then
+        echo "Coverage report generated:"
+        wc -l coverage/lcov.info
+      fi
+
+  artifacts:
+    paths:
+      - coverage/lcov.info
+    expire_in: 1 week
+    when: always
+    reports:
+      coverage_report:
+        coverage_format: cobertura
+        path: coverage/lcov.info
+
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_COMMIT_BRANCH == "develop"'
+    - if: '$CI_COMMIT_BRANCH == "parent-sprint"'
+    - if: '$CI_COMMIT_BRANCH =~ /^feature\//'
+    - if: '$CI_COMMIT_BRANCH =~ /^hotfix\//'
+
+# =============================================================================
+# Stage 4: SonarQube
+# =============================================================================
+sonarqube:
+  stage: sonarqube
+  image: ghcr.io/cirruslabs/flutter:latest
+  needs:
+    - analyze
+    - test
+  variables:
+    GIT_DEPTH: 0  # Full clone for blame info
+  script:
+    - echo "SonarQube Host URL - ${SONAR_HOST_URL}"
+    - echo "Project Key - el_moasser_app"
+
+    # Install sonar-scanner CLI
+    - |
+      export SONAR_SCANNER_HOME=/root/.sonar/sonar-scanner
+      if [ ! -f "${SONAR_SCANNER_HOME}/bin/sonar-scanner" ]; then
+        echo "Installing sonar-scanner ${SONAR_SCANNER_VERSION}..."
+        curl -sSLo /tmp/sonar-scanner.zip \
+          "https://binaries.sonarsource.com/Distribution/sonar-scanner-cli/sonar-scanner-cli-${SONAR_SCANNER_VERSION}-linux-x64.zip"
+        mkdir -p /root/.sonar
+        unzip -q /tmp/sonar-scanner.zip -d /root/.sonar
+        mv /root/.sonar/sonar-scanner-${SONAR_SCANNER_VERSION}-linux-x64 ${SONAR_SCANNER_HOME}
+        rm /tmp/sonar-scanner.zip
+      fi
+      export PATH="${SONAR_SCANNER_HOME}/bin:$PATH"
+      echo "sonar-scanner version:"
+      sonar-scanner --version
+
+    # Verify required files
+    - |
+      if [ ! -f "build/sonar/dart_issues.json" ]; then
+        echo "Warning: Issues file not found, creating empty"
+        mkdir -p build/sonar
+        echo '{"issues":[]}' > build/sonar/dart_issues.json
+      fi
+
+    # Run SonarQube scanner
+    - |
+      export PATH="/root/.sonar/sonar-scanner/bin:$PATH"
+      sonar-scanner \
+        -Dsonar.host.url="${SONAR_HOST_URL}" \
+        -Dsonar.token="${SONAR_TOKEN}" \
+        -Dsonar.qualitygate.wait=true \
+        -Dsonar.qualitygate.timeout=300
+
+  # Quality gate enforcement rules:
+  # - Fail pipeline on main/develop/parent-sprint if quality gate fails
+  # - Allow failures on feature/hotfix branches
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      allow_failure: false
+    - if: '$CI_COMMIT_BRANCH == "develop"'
+      allow_failure: false
+    - if: '$CI_COMMIT_BRANCH == "parent-sprint"'
+      allow_failure: false
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      allow_failure: false
+    - if: '$CI_COMMIT_BRANCH =~ /^feature\//'
+      allow_failure: true
+    - if: '$CI_COMMIT_BRANCH =~ /^hotfix\//'
+      allow_failure: true
+
+# =============================================================================
+# Optional: Scheduled Full Analysis (weekly)
+# =============================================================================
+scheduled_full_analysis:
+  stage: sonarqube
+  image: ghcr.io/cirruslabs/flutter:latest
+  needs:
+    - analyze
+    - test
+  variables:
+    GIT_DEPTH: 0
+  script:
+    # Install sonar-scanner CLI
+    - |
+      export SONAR_SCANNER_HOME=/root/.sonar/sonar-scanner
+      if [ ! -f "${SONAR_SCANNER_HOME}/bin/sonar-scanner" ]; then
+        echo "Installing sonar-scanner ${SONAR_SCANNER_VERSION}..."
+        curl -sSLo /tmp/sonar-scanner.zip \
+          "https://binaries.sonarsource.com/Distribution/sonar-scanner-cli/sonar-scanner-cli-${SONAR_SCANNER_VERSION}-linux-x64.zip"
+        mkdir -p /root/.sonar
+        unzip -q /tmp/sonar-scanner.zip -d /root/.sonar
+        mv /root/.sonar/sonar-scanner-${SONAR_SCANNER_VERSION}-linux-x64 ${SONAR_SCANNER_HOME}
+        rm /tmp/sonar-scanner.zip
+      fi
+      export PATH="${SONAR_SCANNER_HOME}/bin:$PATH"
+
+    - |
+      export PATH="/root/.sonar/sonar-scanner/bin:$PATH"
+      sonar-scanner \
+        -Dsonar.host.url="${SONAR_HOST_URL}" \
+        -Dsonar.token="${SONAR_TOKEN}" \
+        -Dsonar.qualitygate.wait=true \
+        -Dsonar.qualitygate.timeout=600
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'

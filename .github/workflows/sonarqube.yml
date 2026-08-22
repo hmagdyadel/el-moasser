@@ -1,0 +1,223 @@
+# =============================================================================
+# GitHub Actions: SonarQube Analysis for Flutter
+# =============================================================================
+# Workflow for El Moasser App - Flutter project with flavors
+#
+# Triggers on:
+#   - Push to main/develop branches
+#   - Pull requests to main/develop
+#
+# Required Secrets:
+#   - SONAR_TOKEN: SonarQube authentication token
+#   - SONAR_HOST_URL: SonarQube server URL
+#
+# Optional Secrets:
+#   - CODECOV_TOKEN: Codecov.io upload token
+# =============================================================================
+
+name: SonarQube Analysis
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+# Cancel in-progress runs for the same branch/PR
+concurrency:
+  group: sonarqube-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: "3.27.4"  # Pin Flutter version for reproducibility
+  JAVA_VERSION: "17"
+
+jobs:
+  # ===========================================================================
+  # Job 1: Code Analysis & Tests
+  # ===========================================================================
+  analyze:
+    name: Analyze & Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      # --- Checkout ---
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # Full history for SonarQube blame analysis
+
+      # --- Java (required by sonar-scanner) ---
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: ${{ env.JAVA_VERSION }}
+
+      # --- Flutter Setup ---
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: "stable"
+          cache: true
+          cache-key: "flutter-:os:-:channel:-:version:-:arch:-:hash:"
+          cache-path: "${{ runner.tool_cache }}/flutter/:channel:-:version:-:arch:"
+
+      # --- Dependency Cache ---
+      - name: Cache pub dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ env.PUB_CACHE }}
+            .dart_tool/
+          key: pub-${{ runner.os }}-${{ hashFiles('pubspec.lock') }}
+          restore-keys: |
+            pub-${{ runner.os }}-
+
+      # --- Python Setup (for converter) ---
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      # --- Dependencies ---
+      - name: Get Flutter dependencies
+        run: flutter pub get
+
+      # --- Code Generation ---
+      - name: Run build_runner
+        run: |
+          if grep -q "build_runner" pubspec.yaml; then
+            echo "Running code generation..."
+            flutter pub run build_runner build --delete-conflicting-outputs
+          else
+            echo "build_runner not found, skipping"
+          fi
+
+      # --- Static Analysis ---
+      - name: Run Flutter Analyzer
+        id: analyze
+        run: |
+          mkdir -p build/sonar
+          flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings \
+            > build/sonar/dart_analysis.txt 2>&1 || true
+          echo "Analysis output:"
+          cat build/sonar/dart_analysis.txt
+        continue-on-error: true
+
+      # --- Convert Analysis to SonarQube Format ---
+      - name: Convert analysis to SonarQube format
+        run: |
+          python3 dart_to_sonar_converter.py \
+            build/sonar/dart_analysis.txt \
+            build/sonar/dart_issues.json
+
+      # --- Run Tests with Coverage ---
+      - name: Run tests with coverage
+        id: test
+        run: |
+          if find test -name "*_test.dart" -print -quit 2>/dev/null | grep -q .; then
+            flutter test --coverage --no-pub 2>&1 || true
+          else
+            echo "No test files found, skipping"
+            mkdir -p coverage
+            echo "" > coverage/lcov.info
+          fi
+        continue-on-error: true
+
+      # --- Upload Analysis Artifacts ---
+      - name: Upload analysis artifacts
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: analysis-results
+          path: |
+            build/sonar/dart_analysis.txt
+            build/sonar/dart_issues.json
+            coverage/lcov.info
+          retention-days: 7
+
+      # --- Upload Coverage to Codecov (Optional) ---
+      - name: Upload coverage to Codecov
+        if: env.CODECOV_TOKEN != ''
+        uses: codecov/codecov-action@v4
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: coverage/lcov.info
+          fail_ci_if_error: false
+        env:
+          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+
+  # ===========================================================================
+  # Job 2: SonarQube Scanner
+  # ===========================================================================
+  sonarqube:
+    name: SonarQube Scan
+    runs-on: ubuntu-latest
+    needs: analyze
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # --- Download analysis artifacts ---
+      - name: Download analysis artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: analysis-results
+
+      # --- Verify artifacts ---
+      - name: Verify analysis files
+        run: |
+          echo "Checking analysis artifacts..."
+          ls -la build/sonar/ || echo "No sonar dir"
+          ls -la coverage/ || echo "No coverage dir"
+
+          # Ensure required files exist
+          if [ ! -f "build/sonar/dart_issues.json" ]; then
+            echo "Warning: dart_issues.json not found, creating empty"
+            mkdir -p build/sonar
+            echo '{"issues":[]}' > build/sonar/dart_issues.json
+          fi
+
+      # --- SonarQube Scan ---
+      - name: SonarQube Scan
+        uses: SonarSource/sonarqube-scan-action@v3
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+        with:
+          args: >
+            -Dsonar.qualitygate.wait=true
+
+      # --- Quality Gate Check ---
+      - name: SonarQube Quality Gate
+        uses: SonarSource/sonarqube-quality-gate-action@v1
+        timeout-minutes: 5
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
+  # ===========================================================================
+  # Job 3: Quality Gate Status (for PR checks)
+  # ===========================================================================
+  quality-gate-status:
+    name: Quality Gate Status
+    runs-on: ubuntu-latest
+    needs: sonarqube
+    if: always()
+
+    steps:
+      - name: Report Quality Gate Status
+        run: |
+          if [ "${{ needs.sonarqube.result }}" == "success" ]; then
+            echo "✅ Quality Gate passed!"
+          else
+            echo "❌ Quality Gate failed or was skipped"
+            echo "Check SonarQube dashboard for details"
+            exit 1
+          fi

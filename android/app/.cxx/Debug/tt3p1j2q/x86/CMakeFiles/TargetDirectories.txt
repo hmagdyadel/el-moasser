@@ -1,0 +1,2 @@
+C:/Users/h.magdy/StudioProjects/el_moasser_app/android/app/.cxx/Debug/tt3p1j2q/x86/CMakeFiles/edit_cache.dir
+C:/Users/h.magdy/StudioProjects/el_moasser_app/android/app/.cxx/Debug/tt3p1j2q/x86/CMakeFiles/rebuild_cache.dir

@@ -1,0 +1,55 @@
+{
+  "project_info": {
+    "project_number": "506500359800",
+    "project_id": "el-moasser-and-al-emte7an",
+    "storage_bucket": "el-moasser-and-al-emte7an.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:506500359800:android:72bb8939bc3b3c1041af8d",
+        "android_client_info": {
+          "package_name": "eg.com.gps.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "506500359800-27g68gv3irr919hal3t57vob6pn4k698.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "eg.com.gps.app",
+            "certificate_hash": "0b8a6f826f4603259453f85f9c28cee3ed872edd"
+          }
+        },
+        {
+          "client_id": "506500359800-e6upvq93pbt19liq3pof5jls4bjrgnc3.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "eg.com.gps.app",
+            "certificate_hash": "bd1b0ea85a0d9ebdb6ccaec20755d57170380792"
+          }
+        },
+        {
+          "client_id": "506500359800-7vdrnhm34vd88ckknosp7ecr5onmao4s.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCLP5gEZKDtfhtTlL_eBWcXW-qrFnvl4fA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "506500359800-7vdrnhm34vd88ckknosp7ecr5onmao4s.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

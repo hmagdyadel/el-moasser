@@ -1,0 +1,50 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:padding="16dp"
+    android:background="#FFFFFF"
+    android:gravity="center_vertical"
+    android:layoutDirection="locale">
+
+    <!-- ICON FIRST: will appear on the left -->
+    <ImageView
+        android:id="@+id/play_icon"
+        android:layout_width="32dp"
+        android:layout_height="32dp"
+        android:src="@android:drawable/ic_media_play"
+        android:tint="#154360"
+        android:contentDescription="Play Icon"
+        android:layout_marginEnd="12dp"
+        android:rotation="180" />
+
+    <!-- TEXT SECTION: appears on right -->
+    <LinearLayout
+        android:orientation="vertical"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:gravity="start"> <!-- Change gravity to start -->
+
+        <TextView
+            android:id="@+id/title_text"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="استكمال ما تركته"
+            android:textColor="#154360"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:gravity="start" /> <!-- Change gravity to start -->
+
+        <TextView
+            android:id="@+id/subtitle_text"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="اللغة العربية · قصة طه حسين\nالباب الأول"
+            android:textColor="#21618C"
+            android:textSize="14sp"
+            android:layout_marginTop="4dp"
+            android:gravity="start" /> <!-- Change gravity to start -->
+    </LinearLayout>
+</LinearLayout>

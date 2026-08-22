@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell(flutter analyze \"lib/features/student_courses\" \"lib/core/networking/api_service.dart\" \"lib/core/networking/api_service.g.dart\" 2>&1)",
+      "PowerShell(flutter analyze \"lib/features/student_courses/ui/widgets/student_course_header.dart\" 2>&1)",
+      "PowerShell(flutter analyze \"lib/features/los_library/studnet/ui/los_library_student_screen.dart\" \"lib/features/los_library/studnet/logic/los_library_cubit.dart\" 2>&1)",
+      "PowerShell($out = \"$env:TEMP\\\\analyze_out.txt\"; Get-Content $out | Select-String -Pattern \"info -|warning -|error -\" | ForEach-Object { $_.Line.Trim\\(\\) })",
+      "PowerShell(flutter analyze \"lib/features/los_library/studnet/ui/los_library_student_screen.dart\" \"lib/features/los_library/studnet/ui/widgets/library_filters_list.dart\" 2>&1)",
+      "PowerShell(flutter analyze \"lib/features/los_library/studnet/ui/los_library_student_screen.dart\" \"lib/features/los_library/studnet/ui/widgets/library_filters_list.dart\" \"lib/features/los_library/studnet/logic/los_library_cubit.dart\" 2>&1)"
+    ]
+  }
+}

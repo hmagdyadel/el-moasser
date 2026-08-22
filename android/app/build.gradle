@@ -1,0 +1,113 @@
+plugins {
+    id "com.android.application"
+    // START: FlutterFire Configuration
+    id 'com.google.gms.google-services'
+    // END: FlutterFire Configuration
+    id "kotlin-android"
+    // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
+    id "dev.flutter.flutter-gradle-plugin"
+}
+
+def keystoreProperties = new Properties()
+def keystorePropertiesFile = rootProject.file("key.properties")
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+}
+
+android {
+    namespace "eg.com.gps.elmoasser.el_moasser_app"
+    // Highest NDK required across plugins (jni needs 28.2.13676358). NDK is
+    // backward compatible, so this satisfies every plugin. A too-low value made
+    // plugin native builds fail, leaving GeneratedPluginRegistrant unable to
+    // resolve plugin classes (rotating "cannot find symbol" errors).
+    ndkVersion "28.2.13676358"
+
+    compileSdk 36
+
+    // todo: unity Configuration
+    // aaptOptions {
+    //     noCompress = ['.unity3d', '.ress', '.resource', '.obb', '.bundle', '.unityexp'] + unityStreamingAssets.tokenize(', ')
+    //     ignoreAssetsPattern "!.svn:!.git:!.ds_store:!*.scc:!CVS:!thumbs.db:!picasa.ini:!*~"
+    // }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = JavaVersion.VERSION_17.toString()
+    }
+
+    defaultConfig {
+        applicationId "eg.com.gps.app"
+        minSdk 29 // flutter.minSdkVersion
+        targetSdk flutter.targetSdkVersion
+        versionCode flutter.versionCode
+        versionName flutter.versionName
+    }
+
+    signingConfigs {
+        release {
+            keyAlias keystoreProperties["keyAlias"]
+            keyPassword keystoreProperties["keyPassword"]
+            storeFile keystoreProperties["storeFile"] ? file(keystoreProperties["storeFile"]) : null
+            storePassword keystoreProperties["storePassword"]
+        }
+    }
+
+    buildTypes {
+        release {
+            signingConfig signingConfigs.release
+            minifyEnabled true
+            shrinkResources true
+            // Link your new ProGuard rules
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+        debug {
+            // optional, usually no minification
+            minifyEnabled false
+            shrinkResources false
+        }
+    }
+
+    buildFeatures {
+        viewBinding true
+    }
+    flavorDimensions "app"
+    productFlavors{
+        dev {
+            dimension "app"
+            //  applicationIdSuffix ".dev"
+            versionNameSuffix "-dev"
+            resValue "string", "app_name", "\"المعاصر\\nوالإمتحان(dev)\""
+        }
+        staging {
+            dimension "app"
+            // applicationIdSuffix ".staging"
+            versionNameSuffix "-staging"
+            resValue "string", "app_name", "\"المعاصر\\nوالإمتحان(staging)\""
+        }
+        prod {
+            dimension "app"
+            resValue "string","app_name","\"المعاصر\\nوالإمتحان\""
+        }
+    }
+}
+
+flutter {
+    source "../.."
+}
+
+// todo: unity Configuration
+// dependencies {
+//     implementation project(':unityLibrary')
+// }
+//
+// configurations.all {
+//     resolutionStrategy.eachDependency { details ->
+//         if (details.requested.group == 'org.jetbrains.kotlin') {
+//             details.useVersion "1.9.0" // Match the version you declared
+//         }
+//     }
+// }

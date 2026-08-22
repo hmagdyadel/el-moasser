@@ -1,0 +1,2 @@
+D:/projects/first/elmoasser-app/android/app/.cxx/Debug/6v722o67/x86_64/CMakeFiles/edit_cache.dir
+D:/projects/first/elmoasser-app/android/app/.cxx/Debug/6v722o67/x86_64/CMakeFiles/rebuild_cache.dir
